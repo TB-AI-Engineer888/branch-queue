@@ -35,7 +35,7 @@ class BranchQueue:
     def call_next(self, service_type):
         queue = self._queue_for(service_type)
         if not queue:
-            return None
+            raise ValueError(f"No client is waiting for {service_type}.")
         return queue.popleft()
 
     def peek_next(self, service_type):
@@ -49,7 +49,7 @@ class BranchQueue:
 
     def stats(self):
         counts = {service: len(self._queues[service]) for service in SERVICE_TYPES}
-        counts["overall"] = sum(counts[service] for service in SERVICE_TYPES)
+        counts["total"] = sum(counts[service] for service in SERVICE_TYPES)
         return counts
 
     def _queue_for(self, service_type):
@@ -96,18 +96,17 @@ def _print_waiting(grouped):
 def _print_stats(counts):
     for service in SERVICE_TYPES:
         print(f"{service}: {counts[service]}")
-    print(f"overall: {counts['overall']}")
+    print(f"total: {counts['total']}")
 
 
 def main():
     branch = BranchQueue()
     while True:
         print()
-        print("1. Issue ticket")
-        print("2. Call next")
-        print("3. Peek next")
-        print("4. List all waiting")
-        print("5. Global stats")
+        print("1. Issue a new ticket")
+        print("2. Call the next client")
+        print("3. View the full waiting list")
+        print("4. See queue stats")
         print("0. Exit")
         choice = _prompt("Select: ")
         if choice is None or choice == "0":
@@ -121,7 +120,11 @@ def main():
                 return
             if service_type is False:
                 continue
-            ticket = branch.issue_ticket(client_name, service_type)
+            try:
+                ticket = branch.issue_ticket(client_name, service_type)
+            except ValueError as error:
+                print(error)
+                continue
             print(ticket)
         elif choice == "2":
             service_type = _read_service()
@@ -129,25 +132,15 @@ def main():
                 return
             if service_type is False:
                 continue
-            ticket = branch.call_next(service_type)
-            if ticket is None:
-                print(f"No client is waiting for {service_type}.")
-            else:
-                print(ticket)
-        elif choice == "3":
-            service_type = _read_service()
-            if service_type is None:
-                return
-            if service_type is False:
+            try:
+                ticket = branch.call_next(service_type)
+            except ValueError as error:
+                print(error)
                 continue
-            ticket = branch.peek_next(service_type)
-            if ticket is None:
-                print(f"No client is waiting for {service_type}.")
-            else:
-                print(ticket)
-        elif choice == "4":
+            print(ticket)
+        elif choice == "3":
             _print_waiting(branch.list_waiting())
-        elif choice == "5":
+        elif choice == "4":
             _print_stats(branch.stats())
         else:
             print("Invalid option.")
